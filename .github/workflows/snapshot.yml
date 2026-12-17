@@ -1,0 +1,44 @@
+name: deribit-snapshot
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch Deribit public data
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          curl -fsS --retry 2 --retry-delay 2 --max-time 25 \
+            'https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=BTC&kind=option' \
+            -o out/chain.json
+          END=$(date +%s000); START=$((END - 30*86400*1000))
+          curl -fsS --retry 2 --retry-delay 2 --max-time 25 \
+            "https://www.deribit.com/api/v2/public/get_tradingview_chart_data?instrument_name=BTC-PERPETUAL&start_timestamp=${START}&end_timestamp=${END}&resolution=60" \
+            -o out/bars.json
+          curl -fsS --retry 2 --retry-delay 2 --max-time 25 \
+            'https://www.deribit.com/api/v2/public/ticker?instrument_name=BTC-PERPETUAL' \
+            -o out/ticker.json
+          echo "fetched chain=$(wc -c < out/chain.json) bars=$(wc -c < out/bars.json) ticker=$(wc -c < out/ticker.json)"
+
+      - name: Assemble bundle
+        run: node assemble.mjs
+
+      - name: Publish snap branch (single commit, force-pushed)
+        run: |
+          set -euo pipefail
+          git config user.name "deribit-snapshot-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --orphan snap
+          git add snapshot.json
+          git commit -m "snapshot $(date -u +%FT%TZ)"
+          git push --force origin snap
