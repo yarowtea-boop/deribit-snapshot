@@ -3,13 +3,15 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const read = (p) => JSON.parse(readFileSync(p, 'utf8'));
-const chain = read('out/chain.json');
-const bars = read('out/bars.json');
-const ticker = read('out/ticker.json');
+// Deribit REST wraps payloads in `result`; accept both shapes.
+const unwrap = (v, key) => (v && v[key] !== undefined ? v[key] : v);
+const chainBody = unwrap(read('out/chain.json'), 'result');
+const barsBody = unwrap(read('out/bars.json'), 'result');
+const tickerBody = unwrap(read('out/ticker.json'), 'result');
 
-const rows = (chain && Array.isArray(chain.result)) ? chain.result.length : 0;
-const ticks = (bars && Array.isArray(bars.ticks)) ? bars.ticks.length : 0;
-const hasTicker = Boolean(ticker && ticker.result && ticker.result.instrument_name);
+const rows = Array.isArray(chainBody) ? chainBody.length : 0;
+const ticks = (barsBody && Array.isArray(barsBody.ticks)) ? barsBody.ticks.length : 0;
+const hasTicker = Boolean(tickerBody && tickerBody.instrument_name);
 
 if (rows < 50) {
   console.error(`refusing tiny chain snapshot rows=${rows}`);
@@ -28,9 +30,9 @@ const bundle = {
   ok: true,
   fetchedAt: Date.now(),
   source: 'github-actions-deribit-public',
-  chain: { result: chain.result },
-  bars,
-  ticker: { result: ticker.result },
+  chain: { result: chainBody },
+  bars: barsBody,
+  ticker: { result: tickerBody },
 };
 writeFileSync('snapshot.json', JSON.stringify(bundle));
-console.log(`bundle ok rows=${rows} ticks=${ticks} ticker=${ticker.result.instrument_name}`);
+console.log(`bundle ok rows=${rows} ticks=${ticks} ticker=${tickerBody.instrument_name}`);
