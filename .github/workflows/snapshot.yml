@@ -33,7 +33,7 @@ jobs:
       - name: Assemble bundle
         run: node assemble.mjs
 
-      - name: Publish snap branch (append history — owner order 2026-12-18: never overwrite past snapshots)
+      - name: "Publish snap branch (append history — never overwrite past snapshots)"
         run: |
           set -euo pipefail
           git config user.name "deribit-snapshot-bot"
