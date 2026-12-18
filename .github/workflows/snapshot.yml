@@ -33,12 +33,17 @@ jobs:
       - name: Assemble bundle
         run: node assemble.mjs
 
-      - name: Publish snap branch (single commit, force-pushed)
+      - name: Publish snap branch (append history — owner order 2026-12-18: never overwrite past snapshots)
         run: |
           set -euo pipefail
           git config user.name "deribit-snapshot-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch --orphan snap
+          git fetch origin snap --depth=100000 || true
+          if git rev-parse --verify origin/snap >/dev/null 2>&1; then
+            git switch -C snap origin/snap
+          else
+            git switch --orphan snap
+          fi
           git add snapshot.json
           git commit -m "snapshot $(date -u +%FT%TZ)"
-          git push --force origin snap
+          git push origin snap
